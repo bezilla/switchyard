@@ -119,6 +119,7 @@ artefacts, so a full validation run could leave a clean tree unpushable.
 | `vuln` | govulncheck, pinned version |
 | `identity` | commit identity, the trailer allowlist and tag taggers, over all history and both tags |
 | `secrets` | gitleaks over the full history |
+| `plan-review` | runs the plan-review action on fixture plans, then against real local gateways |
 | `e2e-failover` | starts the stack, breaks a provider, asserts from parsed metrics |
 
 ## Dependencies are pinned, and updated by hand

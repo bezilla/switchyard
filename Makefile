@@ -269,6 +269,10 @@ identity: ## Verify every commit carries the canonical identity
 e2e: ## Start the stack, break a provider, and assert from metrics that traffic moved
 	@GATEWAY=$(GATEWAY) PROM=http://localhost:$(PROMETHEUS_PORT) bash test/e2e/failover.sh
 
+.PHONY: plan-review
+plan-review: ## Run the plan-review action on fixture plans: no Docker, no real model, no pull request
+	@SHOW=1 bash test/e2e/plan-review.sh
+
 .PHONY: check
 check: vet lint test identity ## Everything CI runs, except the end-to-end test
 
