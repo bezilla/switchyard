@@ -220,6 +220,18 @@ func (r *Router) Target(name string) *Target {
 	return nil
 }
 
+// WorstCaseCost is the most a request could cost on any provider it might end up
+// on. Nobody knows which one that will be until routing has happened, and a
+// budget has to be checked before it does.
+func (r *Router) WorstCaseCost(req provider.Request) float64 {
+	targets := r.Targets()
+	rates := make([]provider.Rates, 0, len(targets))
+	for _, t := range targets {
+		rates = append(rates, t.Provider.Rates())
+	}
+	return provider.WorstCase(req, rates...)
+}
+
 // order ranks candidates for a request under the active policy.
 func (r *Router) order(req provider.Request) ([]*Target, Policy) {
 	r.mu.RLock()

@@ -45,6 +45,11 @@ type Telemetry struct {
 	failovers  metric.Int64Counter
 	shedTokens metric.Int64Counter
 
+	unpriced       metric.Int64Counter
+	budgetWarned   metric.Int64Counter
+	budgetRejected metric.Int64Counter
+	authRejected   metric.Int64Counter
+
 	meter metric.Meter
 
 	shutdown []func(context.Context) error
@@ -58,6 +63,19 @@ var (
 	AttrKind     = attribute.Key("kind")
 	AttrFrom     = attribute.Key("from")
 	AttrTo       = attribute.Key("to")
+
+	// AttrModel is the model that answered, never the one the caller named.
+	AttrModel = attribute.Key("model")
+	// AttrTeam and AttrKeyName come from the accounts file. The label is
+	// key_name rather than key so that nobody reading a series has to wonder
+	// whether it holds one.
+	AttrTeam    = attribute.Key("team")
+	AttrKeyName = attribute.Key("key_name")
+
+	AttrScope  = attribute.Key("scope")
+	AttrName   = attribute.Key("name")
+	AttrPeriod = attribute.Key("period")
+	AttrReason = attribute.Key("reason")
 )
 
 // New builds the telemetry pipeline. version is stamped onto the resource so a
@@ -147,11 +165,11 @@ func (t *Telemetry) instruments() error {
 	join(e)
 
 	t.tokens, e = t.meter.Int64Counter("switchyard.tokens",
-		metric.WithDescription("Tokens attributed to a provider, split into prompt and completion."))
+		metric.WithDescription("Tokens used, by provider, model, team and key, split into prompt and completion."))
 	join(e)
 
 	t.cost, e = t.meter.Float64Counter("switchyard.cost.usd",
-		metric.WithDescription("Estimated spend in US dollars. An estimate from simulated rates, not a bill."))
+		metric.WithDescription("Estimated spend in US dollars, by provider, model, team and key. An estimate from the pricing file, not a bill."))
 	join(e)
 
 	t.attempts, e = t.meter.Int64Counter("switchyard.routing.attempts",
@@ -164,6 +182,22 @@ func (t *Telemetry) instruments() error {
 
 	t.shedTokens, e = t.meter.Int64Counter("switchyard.load.shed",
 		metric.WithDescription("Requests the load generator could not issue because the gateway was saturated."))
+	join(e)
+
+	t.unpriced, e = t.meter.Int64Counter("switchyard.unpriced.requests",
+		metric.WithDescription("Requests served by a model with no price, whose cost is missing from switchyard_cost_usd_total."))
+	join(e)
+
+	t.budgetWarned, e = t.meter.Int64Counter("switchyard.budget.warnings",
+		metric.WithDescription("Requests served with a budget warning. One over two budgets counts once against each."))
+	join(e)
+
+	t.budgetRejected, e = t.meter.Int64Counter("switchyard.budget.rejections",
+		metric.WithDescription("Requests refused by a budget before any provider was called. Not part of switchyard_requests_total."))
+	join(e)
+
+	t.authRejected, e = t.meter.Int64Counter("switchyard.auth.rejections",
+		metric.WithDescription("Requests refused for a missing or unrecognized gateway key. Not part of switchyard_requests_total."))
 	join(e)
 
 	return err

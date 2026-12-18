@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/bezilla/switchyard/internal/accounts"
 	"github.com/bezilla/switchyard/internal/breaker"
 	"github.com/bezilla/switchyard/internal/loadgen"
 	"github.com/bezilla/switchyard/internal/provider"
@@ -48,6 +49,8 @@ func run() error {
 			"OpenAI-compatible upstreams as JSON, or @path to a file holding it; empty means simulated providers only")
 		pricing = flag.String("pricing", envString("SWITCHYARD_PRICING", ""),
 			"prices per provider and model as JSON, or @path to a file holding it; layered over the built-in table")
+		accountsFlag = flag.String("accounts", envString("SWITCHYARD_ACCOUNTS", ""),
+			"gateway keys, teams and budgets as JSON, or @path to a file holding it; empty means everybody is anonymous")
 		reqTimeout = flag.Duration("request-timeout", envDuration("SWITCHYARD_REQUEST_TIMEOUT", 30*time.Second),
 			"how long one synthetic request may take before the load generator gives up on it")
 	)
@@ -121,31 +124,38 @@ func run() error {
 			"max_concurrent", up.Capacity())
 	}
 
-	// Said at startup, once per provider, because the alternative is finding out
-	// from a spend panel that was wrong all month.
-	for _, t := range targets {
-		if t.Provider.Rates().Unpriced {
-			log.Warn("no price for this model: its cost will be reported as unknown, not as zero",
-				"provider", t.Name(), "model", provider.ModelOf(t.Provider))
-		}
+	book, err := accounts.Load(*accountsFlag, tel.BudgetObserver(log))
+	if err != nil {
+		return err
+	}
+
+	if err := checkPrices(targets, book, log); err != nil {
+		return err
 	}
 
 	rt := router.New(policy, tel.Observer(), targets...)
 	if err := tel.RegisterGauges(rt); err != nil {
 		return fmt.Errorf("register gauges: %w", err)
 	}
+	if err := tel.RegisterBudgets(book); err != nil {
+		return fmt.Errorf("register budget gauges: %w", err)
+	}
+	if book.Rejects() && !book.RequireKey() {
+		// True of the demo, and worth knowing anywhere else.
+		log.Info("budgets can be avoided by leaving out the key: require_key is off")
+	}
 
 	health := router.NewHealthChecker(rt, *probeEvery, *probeTimeout)
 	go health.Run(ctx)
 
-	gen := loadgen.New(rt, tel, log, loadgen.Config{
+	gen := loadgen.New(rt, tel, book, log, loadgen.Config{
 		RPS: *rps, Seed: *seed, RequestTimeout: *reqTimeout,
 	})
 	go gen.Run(ctx)
 
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           server.New(rt, tel, gen, log, version).Handler(),
+		Handler:           server.New(rt, tel, book, gen, log, version).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		// No WriteTimeout: responses are server-sent event streams that stay
 		// open for as long as the completion takes, and a write deadline would
@@ -157,7 +167,8 @@ func run() error {
 	go func() {
 		log.Info("switchyard listening",
 			"addr", *addr, "policy", policy, "rps", *rps, "version", version,
-			"probe_early_recovery", *earlyRecover)
+			"probe_early_recovery", *earlyRecover,
+			"keys", book.Keys(), "budgets", len(book.Budgets()), "require_key", book.RequireKey())
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errc <- err
 		}
@@ -174,6 +185,30 @@ func run() error {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("http shutdown: %w", err)
+	}
+	return nil
+}
+
+// checkPrices looks for models nobody has priced. It runs at startup because the
+// alternative is finding out from a spend panel that was wrong all month.
+//
+// Normally that is a warning. It is fatal when keys are required and a budget
+// rejects, because that combination is somebody relying on a limit, and a limit
+// that cannot see part of the spending is not one. Without require_key the same
+// budget can be avoided by leaving the key out, so refusing to start would
+// protect nothing and would break pointing the demo at a new upstream.
+func checkPrices(targets []*router.Target, book *accounts.Book, log *slog.Logger) error {
+	for _, t := range targets {
+		if !t.Provider.Rates().Unpriced {
+			continue
+		}
+		model := provider.ModelOf(t.Provider)
+		if book.RequireKey() && book.Rejects() {
+			return fmt.Errorf("%s/%s has no price, so the budgets that reject could not count it: "+
+				"add it to the pricing file (-pricing)", t.Name(), model)
+		}
+		log.Warn("no price for this model: its cost is reported as unknown, and no budget will count it",
+			"provider", t.Name(), "model", model)
 	}
 	return nil
 }

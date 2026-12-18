@@ -127,11 +127,23 @@ type openAIRouting struct {
 	Provider  string `json:"provider"`
 	Policy    string `json:"policy"`
 	Failovers int    `json:"failovers"`
+
+	// Model is the model that answered. The top-level field of the same name
+	// echoes what the caller asked for, which is what clients expect of it.
+	Model string `json:"model"`
+
+	// CostUSD is null when the model has no price.
+	CostUSD any `json:"estimated_cost_usd"`
 }
 
 // handleOpenAIChat serves POST /v1/chat/completions.
 func (s *Server) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
+
+	who, ok := s.identify(w, r, openAIRefusal)
+	if !ok {
+		return
+	}
 
 	var req openAIChatRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
@@ -184,14 +196,21 @@ func (s *Server) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 	ctx, span := s.tel.Tracer.Start(r.Context(), "gateway.chat_completions")
 	defer span.End()
 
-	stream, decision, err := s.router.Route(ctx, provider.Request{
+	preq := provider.Request{
 		Model:     model,
 		Prompt:    flatten(msgs),
 		Messages:  msgs,
 		MaxTokens: maxTokens,
-	})
+	}
+	hold, ok := s.admit(w, who, preq, openAIRefusal)
+	if !ok {
+		return
+	}
+	defer hold.Settle(0) // the fallback; see handleChat
+
+	stream, decision, err := s.router.Route(ctx, preq)
 	if err != nil {
-		s.tel.RecordRequest(ctx, decision, telemetry.OutcomeNoProvider, time.Since(started), provider.Usage{}, 0)
+		s.tel.RecordRequest(ctx, who, decision, telemetry.OutcomeNoProvider, time.Since(started), provider.Usage{}, 0)
 		writeOpenAIError(w, http.StatusServiceUnavailable, "server_error", "",
 			"no provider available")
 		return
@@ -228,7 +247,9 @@ func (s *Server) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 					"provider", decision.Provider, "error", err.Error(),
 					"elapsed", time.Since(started).Round(time.Millisecond).String())
 			}
-			s.tel.RecordRequest(ctx, decision, outcome, time.Since(started), stream.Usage(), ttft)
+			usage := stream.Usage()
+			hold.Settle(usage.CostUSD)
+			s.tel.RecordRequest(ctx, who, decision, outcome, time.Since(started), usage, ttft)
 			// Nothing has been written yet, so unlike the streaming endpoint
 			// this can still return a real status code.
 			s.openAIRoutingHeaders(w, decision)
@@ -243,6 +264,7 @@ func (s *Server) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	usage := stream.Usage()
+	hold.Settle(usage.CostUSD)
 	finish := "stop"
 	if usage.CompletionTokens >= maxTokens {
 		finish = "length"
@@ -268,10 +290,12 @@ func (s *Server) handleOpenAIChat(w http.ResponseWriter, r *http.Request) {
 			Provider:  decision.Provider,
 			Policy:    string(decision.Policy),
 			Failovers: decision.Failovers,
+			Model:     decision.Model,
+			CostUSD:   costUSD(usage),
 		},
 	})
 
-	s.tel.RecordRequest(ctx, decision, telemetry.OutcomeSuccess, time.Since(started), usage, ttft)
+	s.tel.RecordRequest(ctx, who, decision, telemetry.OutcomeSuccess, time.Since(started), usage, ttft)
 }
 
 // openAIRoutingHeaders writes the same X-Switchyard-* headers the streaming
@@ -289,7 +313,10 @@ func (s *Server) openAIRoutingHeaders(w http.ResponseWriter, d router.Decision) 
 // The gateway's "models" are its providers, which is the honest mapping. A
 // caller choosing between them is choosing a route, and that is the only choice
 // the gateway has to offer.
-func (s *Server) handleOpenAIModels(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleOpenAIModels(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.identify(w, r, openAIRefusal); !ok {
+		return
+	}
 	type model struct {
 		ID      string `json:"id"`
 		Object  string `json:"object"`
@@ -338,15 +365,18 @@ func newCompletionID() string {
 	return "chatcmpl-" + hex.EncodeToString(b[:])
 }
 
-// writeOpenAIError writes the error envelope OpenAI clients parse.
+// openAIError is the error envelope OpenAI clients parse.
+type openAIError struct {
+	Message string `json:"message"`
+	Type    string `json:"type"`
+	Param   string `json:"param,omitempty"`
+	Code    string `json:"code,omitempty"`
+}
+
+type openAIErrorEnvelope struct {
+	Error openAIError `json:"error"`
+}
+
 func writeOpenAIError(w http.ResponseWriter, code int, kind, param, msg string) {
-	type errBody struct {
-		Message string `json:"message"`
-		Type    string `json:"type"`
-		Param   string `json:"param,omitempty"`
-		Code    string `json:"code,omitempty"`
-	}
-	writeJSON(w, code, struct {
-		Error errBody `json:"error"`
-	}{Error: errBody{Message: msg, Type: kind, Param: param}})
+	writeJSON(w, code, openAIErrorEnvelope{Error: openAIError{Message: msg, Type: kind, Param: param}})
 }

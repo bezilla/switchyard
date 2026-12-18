@@ -14,6 +14,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/bezilla/switchyard/internal/accounts"
 	"github.com/bezilla/switchyard/internal/breaker"
 	"github.com/bezilla/switchyard/internal/provider"
 	"github.com/bezilla/switchyard/internal/router"
@@ -42,15 +43,17 @@ type Injector interface {
 type Server struct {
 	router  *router.Router
 	tel     *telemetry.Telemetry
+	book    *accounts.Book
 	load    Controller
 	log     *slog.Logger
 	version string
 }
 
-// New builds the server. load may be nil, in which case the traffic admin
+// New builds the server. book decides who may call it and what they may spend.
+// load may be nil, in which case the traffic admin
 // endpoint reports that there is no generator to drive.
-func New(r *router.Router, tel *telemetry.Telemetry, load Controller, log *slog.Logger, version string) *Server {
-	return &Server{router: r, tel: tel, load: load, log: log, version: version}
+func New(r *router.Router, tel *telemetry.Telemetry, book *accounts.Book, load Controller, log *slog.Logger, version string) *Server {
+	return &Server{router: r, tel: tel, book: book, load: load, log: log, version: version}
 }
 
 // Handler builds the mux.
@@ -94,6 +97,11 @@ type chatRequest struct {
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 
+	who, ok := s.identify(w, r, nativeRefusal)
+	if !ok {
+		return
+	}
+
 	var req chatRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("decode body: %v", err))
@@ -113,13 +121,22 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	ctx, span := s.tel.Tracer.Start(r.Context(), "gateway.chat")
 	defer span.End()
 
-	stream, decision, err := s.router.Route(ctx, provider.Request{
+	preq := provider.Request{
 		Model:     req.Model,
 		Prompt:    req.Prompt,
 		MaxTokens: req.MaxTokens,
-	})
+	}
+	hold, ok := s.admit(w, who, preq, nativeRefusal)
+	if !ok {
+		return
+	}
+	// Every way out settles the hold. Only the first settlement counts, so this
+	// is the fallback for the paths where nothing was used.
+	defer hold.Settle(0)
+
+	stream, decision, err := s.router.Route(ctx, preq)
 	if err != nil {
-		s.tel.RecordRequest(ctx, decision, telemetry.OutcomeNoProvider, time.Since(started), provider.Usage{}, 0)
+		s.tel.RecordRequest(ctx, who, decision, telemetry.OutcomeNoProvider, time.Since(started), provider.Usage{}, 0)
 		body, _ := json.Marshal(map[string]any{
 			"error":    "no provider available",
 			"attempts": decision.Attempts,
@@ -158,7 +175,10 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 					"provider", decision.Provider, "error", err.Error(),
 					"elapsed", time.Since(started).Round(time.Millisecond).String())
 			}
-			s.tel.RecordRequest(ctx, decision, outcome, time.Since(started), stream.Usage(), ttft)
+			// Whatever was generated before it stopped was still generated.
+			usage := stream.Usage()
+			hold.Settle(usage.CostUSD)
+			s.tel.RecordRequest(ctx, who, decision, outcome, time.Since(started), usage, ttft)
 			// The header is already out, so the only honest way to signal
 			// failure now is to say so in the stream and stop.
 			s.sse(w, "error", map[string]string{"error": err.Error()})
@@ -176,21 +196,25 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Charged before the caller is told the answer is complete, so a client that
+	// sends its next request on seeing that cannot get in ahead of the charge.
 	usage := stream.Usage()
+	hold.Settle(usage.CostUSD)
 	s.sse(w, "done", map[string]any{
 		"provider":           decision.Provider,
+		"model":              decision.Model,
 		"policy":             decision.Policy,
 		"failovers":          decision.Failovers,
 		"prompt_tokens":      usage.PromptTokens,
 		"completion_tokens":  usage.CompletionTokens,
-		"estimated_cost_usd": usage.CostUSD,
+		"estimated_cost_usd": costUSD(usage),
 		"ttft_ms":            ttft.Milliseconds(),
 	})
 	if canFlush {
 		flusher.Flush()
 	}
 
-	s.tel.RecordRequest(ctx, decision, telemetry.OutcomeSuccess, time.Since(started), usage, ttft)
+	s.tel.RecordRequest(ctx, who, decision, telemetry.OutcomeSuccess, time.Since(started), usage, ttft)
 }
 
 func (s *Server) sse(w http.ResponseWriter, event string, payload any) {
@@ -245,9 +269,13 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 		Policy     string          `json:"policy"`
 		TrafficRPS float64         `json:"traffic_rps"`
 		Providers  []providerState `json:"providers"`
+
+		// Budgets names teams and keys, never the keys themselves.
+		Budgets []accounts.Status `json:"budgets"`
 	}{
 		Version: s.version,
 		Policy:  string(s.router.Policy()),
+		Budgets: s.book.Budgets(),
 	}
 	if s.load != nil {
 		out.TrafficRPS = s.load.Rate()

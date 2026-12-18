@@ -2,11 +2,13 @@ package telemetry
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/bezilla/switchyard/internal/accounts"
 	"github.com/bezilla/switchyard/internal/breaker"
 	"github.com/bezilla/switchyard/internal/provider"
 	"github.com/bezilla/switchyard/internal/router"
@@ -33,8 +35,11 @@ const (
 	OutcomeCanceled RequestOutcome = "canceled"
 )
 
-// RecordRequest records one completed gateway request.
-func (t *Telemetry) RecordRequest(ctx context.Context, d router.Decision, outcome RequestOutcome, dur time.Duration, u provider.Usage, ttft time.Duration) {
+// RecordRequest records one completed gateway request and who it was for.
+//
+// Tokens and cost are recorded whatever the outcome. A stream that broke or was
+// abandoned halfway was still generated, and will still be on the bill.
+func (t *Telemetry) RecordRequest(ctx context.Context, who accounts.Caller, d router.Decision, outcome RequestOutcome, dur time.Duration, u provider.Usage, ttft time.Duration) {
 	attrs := []attribute.KeyValue{
 		AttrPolicy.String(string(d.Policy)),
 		AttrOutcome.String(string(outcome)),
@@ -46,21 +51,43 @@ func (t *Telemetry) RecordRequest(ctx context.Context, d router.Decision, outcom
 	if d.Provider == "" {
 		return
 	}
-	p := metric.WithAttributes(AttrProvider.String(d.Provider))
 	if ttft > 0 {
-		t.ttft.Record(ctx, ttft.Seconds(), p)
+		t.ttft.Record(ctx, ttft.Seconds(), metric.WithAttributes(AttrProvider.String(d.Provider)))
+	}
+
+	spend := []attribute.KeyValue{
+		AttrProvider.String(d.Provider),
+		AttrModel.String(d.Model),
+		AttrTeam.String(who.Team),
+		AttrKeyName.String(who.Key),
 	}
 	if u.PromptTokens > 0 {
-		t.tokens.Add(ctx, int64(u.PromptTokens), metric.WithAttributes(
-			AttrProvider.String(d.Provider), AttrKind.String("prompt")))
+		t.tokens.Add(ctx, int64(u.PromptTokens), metric.WithAttributes(append(spend, AttrKind.String("prompt"))...))
 	}
 	if u.CompletionTokens > 0 {
-		t.tokens.Add(ctx, int64(u.CompletionTokens), metric.WithAttributes(
-			AttrProvider.String(d.Provider), AttrKind.String("completion")))
+		t.tokens.Add(ctx, int64(u.CompletionTokens), metric.WithAttributes(append(spend, AttrKind.String("completion"))...))
 	}
-	if u.CostUSD > 0 {
-		t.cost.Add(ctx, u.CostUSD, p)
+	if u.Unpriced {
+		// No cost series at all, rather than one sitting at zero. A missing line
+		// is a question; a line at zero is a wrong answer.
+		t.unpriced.Add(ctx, 1, metric.WithAttributes(AttrProvider.String(d.Provider), AttrModel.String(d.Model)))
+		return
 	}
+	// Added even when it is zero, which is how a free model is told apart from
+	// an unpriced one on a dashboard.
+	t.cost.Add(ctx, u.CostUSD, metric.WithAttributes(spend...))
+}
+
+// RecordAuthRejection records a request refused for its key.
+func (t *Telemetry) RecordAuthRejection(ctx context.Context, err error) {
+	t.authRejected.Add(ctx, 1, metric.WithAttributes(AttrReason.String(authReason(err))))
+}
+
+func authReason(err error) string {
+	if errors.Is(err, accounts.ErrMissingKey) {
+		return "missing"
+	}
+	return "unknown"
 }
 
 // RecordShed records a request the load generator could not issue.
@@ -167,7 +194,18 @@ func (t *Telemetry) RegisterGauges(src StateSource) error {
 		}
 		return nil
 	}, state, admit, healthy, inflight, capacity)
-	return err
+	if err != nil {
+		return err
+	}
+
+	// Started at zero for every model, so "no unpriced requests" is a line at
+	// zero instead of an empty panel, and so the first one shows up as a rate:
+	// a counter that begins at 1 has no increase to measure.
+	for _, tgt := range src.Targets() {
+		t.unpriced.Add(context.Background(), 0, metric.WithAttributes(
+			AttrProvider.String(tgt.Name()), AttrModel.String(provider.ModelOf(tgt.Provider))))
+	}
+	return nil
 }
 
 // breakerCode orders the states by how much traffic they block, so that a

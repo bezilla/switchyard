@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bezilla/switchyard/internal/accounts"
 	"github.com/bezilla/switchyard/internal/breaker"
 	"github.com/bezilla/switchyard/internal/provider"
 	"github.com/bezilla/switchyard/internal/router"
@@ -94,6 +95,13 @@ func (w *orderingRecorder) Write(b []byte) (int, error) {
 // with priority ascending so the first entry is the primary.
 func newTestServer(t *testing.T, providers ...provider.Provider) http.Handler {
 	t.Helper()
+	return newAccountServer(t, "", io.Discard, providers...)
+}
+
+// newAccountServer is newTestServer with an accounts document and somewhere for
+// the logs to go.
+func newAccountServer(t *testing.T, accountsSpec string, logs io.Writer, providers ...provider.Provider) http.Handler {
+	t.Helper()
 
 	tel, err := telemetry.New(context.Background(), "test")
 	if err != nil {
@@ -110,8 +118,19 @@ func newTestServer(t *testing.T, providers ...provider.Provider) http.Handler {
 	}
 
 	r := router.New(router.PolicyFailover, tel.Observer(), targets...)
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return New(r, tel, nil, log, "test").Handler()
+	log := slog.New(slog.NewTextHandler(logs, nil))
+
+	book, err := accounts.Load(accountsSpec, tel.BudgetObserver(log))
+	if err != nil {
+		t.Fatalf("accounts.Load: %v", err)
+	}
+	if err := tel.RegisterGauges(r); err != nil {
+		t.Fatalf("RegisterGauges: %v", err)
+	}
+	if err := tel.RegisterBudgets(book); err != nil {
+		t.Fatalf("RegisterBudgets: %v", err)
+	}
+	return New(r, tel, book, nil, log, "test").Handler()
 }
 
 func chatRequestBody() io.Reader {

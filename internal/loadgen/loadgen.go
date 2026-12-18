@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/bezilla/switchyard/internal/accounts"
 	"github.com/bezilla/switchyard/internal/provider"
 	"github.com/bezilla/switchyard/internal/router"
 	"github.com/bezilla/switchyard/internal/telemetry"
@@ -30,7 +31,12 @@ import (
 type Generator struct {
 	router *router.Router
 	tel    *telemetry.Telemetry
+	book   *accounts.Book
 	log    *slog.Logger
+
+	// shares splits the traffic between callers. Never empty.
+	shares []accounts.Share
+	weight int
 
 	// rate is requests per second, read and written atomically because the
 	// admin endpoint changes it while the generator is running.
@@ -66,8 +72,9 @@ type Config struct {
 	RequestTimeout time.Duration
 }
 
-// New builds a generator.
-func New(r *router.Router, tel *telemetry.Telemetry, log *slog.Logger, cfg Config) *Generator {
+// New builds a generator. Its traffic is attributed to the synthetic callers book
+// lists, never to a real key, and it spends their budgets like anybody else's.
+func New(r *router.Router, tel *telemetry.Telemetry, book *accounts.Book, log *slog.Logger, cfg Config) *Generator {
 	if cfg.RPS <= 0 {
 		cfg.RPS = 12
 	}
@@ -80,6 +87,7 @@ func New(r *router.Router, tel *telemetry.Telemetry, log *slog.Logger, cfg Confi
 	g := &Generator{
 		router:         r,
 		tel:            tel,
+		book:           book,
 		log:            log,
 		maxInflight:    cfg.MaxInflight,
 		requestTimeout: cfg.RequestTimeout,
@@ -88,6 +96,13 @@ func New(r *router.Router, tel *telemetry.Telemetry, log *slog.Logger, cfg Confi
 		// rather than a quantity; reinterpreting its bits here is the whole
 		// conversion, and no value is lost.
 		rng: rand.New(rand.NewSource(int64(cfg.Seed))), //nolint:gosec // synthetic load, not security
+	}
+	g.shares = book.SyntheticShares()
+	if len(g.shares) == 0 {
+		g.shares = []accounts.Share{{Caller: accounts.Loadgen, Weight: 1}}
+	}
+	for _, s := range g.shares {
+		g.weight += s.Weight
 	}
 	g.SetRate(cfg.RPS)
 	return g
@@ -169,6 +184,18 @@ func (g *Generator) nextArrival(rps float64) time.Duration {
 	return time.Duration(gap * float64(time.Second))
 }
 
+// pick draws a caller in proportion to its share. The caller holds rngMu.
+func (g *Generator) pick() accounts.Caller {
+	n := g.rng.Intn(g.weight)
+	for _, s := range g.shares {
+		if n < s.Weight {
+			return s.Caller
+		}
+		n -= s.Weight
+	}
+	return g.shares[len(g.shares)-1].Caller
+}
+
 // one issues a single request and records it, exactly as the HTTP handler
 // would. The generator draining the stream rather than discarding it matters:
 // the token and cost metrics are only true if somebody reads the tokens.
@@ -176,6 +203,7 @@ func (g *Generator) one(ctx context.Context) {
 	g.rngMu.Lock()
 	prompt := g.prompts[g.rng.Intn(len(g.prompts))]
 	maxTokens := 64 + g.rng.Intn(192)
+	who := g.pick()
 	g.rngMu.Unlock()
 
 	// A per-request deadline, because a request that never ends is
@@ -192,14 +220,24 @@ func (g *Generator) one(ctx context.Context) {
 	defer cancel()
 
 	started := time.Now()
-	stream, decision, err := g.router.Route(rctx, provider.Request{
+	req := provider.Request{
 		Model:     "default",
 		Prompt:    prompt,
 		MaxTokens: maxTokens,
 		Key:       "loadgen",
-	})
+	}
+
+	hold, err := g.book.Admit(who, g.router.WorstCaseCost(req))
 	if err != nil {
-		g.tel.RecordRequest(ctx, decision, telemetry.OutcomeNoProvider, time.Since(started), provider.Usage{}, 0)
+		// Counted by the budget observer. Not retried: a generator that made up
+		// for refused traffic would hide the refusal.
+		return
+	}
+	defer hold.Settle(0)
+
+	stream, decision, err := g.router.Route(rctx, req)
+	if err != nil {
+		g.tel.RecordRequest(ctx, who, decision, telemetry.OutcomeNoProvider, time.Since(started), provider.Usage{}, 0)
 		return
 	}
 	defer func() { _ = stream.Close() }()
@@ -225,7 +263,9 @@ func (g *Generator) one(ctx context.Context) {
 					"provider", decision.Provider, "error", err.Error(),
 					"elapsed", time.Since(started).Round(time.Millisecond).String())
 			}
-			g.tel.RecordRequest(ctx, decision, outcome, time.Since(started), stream.Usage(), ttft)
+			usage := stream.Usage()
+			hold.Settle(usage.CostUSD)
+			g.tel.RecordRequest(ctx, who, decision, outcome, time.Since(started), usage, ttft)
 			return
 		}
 		if ttft == 0 {
@@ -233,7 +273,9 @@ func (g *Generator) one(ctx context.Context) {
 		}
 	}
 
-	g.tel.RecordRequest(ctx, decision, telemetry.OutcomeSuccess, time.Since(started), stream.Usage(), ttft)
+	usage := stream.Usage()
+	hold.Settle(usage.CostUSD)
+	g.tel.RecordRequest(ctx, who, decision, telemetry.OutcomeSuccess, time.Since(started), usage, ttft)
 }
 
 // prompts are a fixed set so that prompt-token counts stay in a realistic band
