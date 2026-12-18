@@ -689,3 +689,20 @@ func TestHealthCheckerIgnoresRateLimits(t *testing.T) {
 		t.Fatalf("breaker state after repeated 429 probes = %v, want %v", got, breaker.Closed)
 	}
 }
+
+// Zero would sort first, and cost routing would send everything to the one
+// provider whose price nobody knows.
+func TestCostPolicyTriesUnpricedProvidersLast(t *testing.T) {
+	unknown := ok("unknown", provider.Rates{Unpriced: true})
+	pricey := ok("pricey", provider.Rates{PromptUSDPerMTok: 3, CompletionUSDPerMTok: 15})
+	r := New(PolicyCost, nil, target(unknown, 10), target(pricey, 20))
+
+	stream, d, err := r.Route(context.Background(), provider.Request{Prompt: "hi", MaxTokens: 10})
+	if err != nil {
+		t.Fatalf("Route: %v", err)
+	}
+	defer func() { _ = stream.Close() }()
+	if d.Provider != "pricey" || d.Failovers != 0 {
+		t.Errorf("served by %q after %d failovers, want pricey on the first try", d.Provider, d.Failovers)
+	}
+}

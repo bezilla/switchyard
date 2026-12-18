@@ -428,7 +428,11 @@ func TestKindAndNameOfNonProviderError(t *testing.T) {
 }
 
 func TestCatalogProvidersHaveTheirIntendedCharacter(t *testing.T) {
-	apex, bargain, local := Apex(1), Bargain(1), Local(1)
+	prices, err := LoadPrices("")
+	if err != nil {
+		t.Fatalf("LoadPrices: %v", err)
+	}
+	apex, bargain, local := Apex(1, prices), Bargain(1, prices), Local(1, prices)
 
 	if apex.Rates().CompletionUSDPerMTok <= bargain.Rates().CompletionUSDPerMTok {
 		t.Error("apex should cost more per completion token than bargain")

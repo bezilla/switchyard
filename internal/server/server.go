@@ -231,11 +231,10 @@ type providerState struct {
 	Inflight  int                 `json:"inflight"`
 	Capacity  int                 `json:"capacity"`
 
-	// Model is set only for real upstreams, and names what they were pointed
-	// at. Which model answered is the first thing anyone asks when a real
-	// provider is in the routing table, and it is not derivable from the
-	// provider name.
-	Model string `json:"model,omitempty"`
+	// Model names what the provider serves. Which model answered is the first
+	// thing anyone asks when a real provider is in the routing table, and it is
+	// half of the key its price is looked up under.
+	Model string `json:"model"`
 }
 
 // handleState returns everything the make targets and the e2e test need to
@@ -259,6 +258,7 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 			Name:      t.Name(),
 			Priority:  t.Priority,
 			Breaker:   t.Breaker.Stats(),
+			Model:     provider.ModelOf(t.Provider),
 			Rates:     t.Provider.Rates(),
 			LastProbe: "ok",
 		}
@@ -275,9 +275,6 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 		if inj, ok := t.Provider.(Injector); ok {
 			cur := inj.Injection()
 			ps.Injection = &cur
-		}
-		if m, ok := t.Provider.(interface{ Model() string }); ok {
-			ps.Model = m.Model()
 		}
 		if sim, ok := t.Provider.(interface {
 			Inflight() int

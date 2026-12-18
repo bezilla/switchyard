@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"time"
 )
 
@@ -55,9 +56,14 @@ type Usage struct {
 	PromptTokens     int
 	CompletionTokens int
 
-	// CostUSD is an estimate, not a bill. See the Limitations section of the
-	// README: real providers meter differently and price changes.
+	// CostUSD is an estimate, not a bill. See docs/cost-controls.md: real
+	// providers meter differently and price changes.
 	CostUSD float64
+
+	// Unpriced means nobody has given this model a price, so CostUSD is zero
+	// for want of a number rather than because the request was free. Anything
+	// that shows a cost has to check it first.
+	Unpriced bool
 }
 
 // Stream is an in-flight completion. Next returns io.EOF when the completion
@@ -105,6 +111,10 @@ type Provider interface {
 type Rates struct {
 	PromptUSDPerMTok     float64 `json:"prompt_usd_per_mtok"`
 	CompletionUSDPerMTok float64 `json:"completion_usd_per_mtok"`
+
+	// Unpriced marks the absence of a price. It is phrased in the negative so
+	// that Rates{} keeps meaning what it says: a provider that charges nothing.
+	Unpriced bool `json:"unpriced,omitempty"`
 }
 
 // Cost estimates the dollar cost of a usage at these rates.
@@ -114,12 +124,44 @@ func (r Rates) Cost(promptTokens, completionTokens int) float64 {
 		float64(completionTokens)/perMillion*r.CompletionUSDPerMTok
 }
 
+// Usage prices a pair of token counts, carrying the unpriced mark along so that
+// no caller can compute a cost and forget to say it is not one.
+func (r Rates) Usage(promptTokens, completionTokens int) Usage {
+	return Usage{
+		PromptTokens:     promptTokens,
+		CompletionTokens: completionTokens,
+		CostUSD:          r.Cost(promptTokens, completionTokens),
+		Unpriced:         r.Unpriced,
+	}
+}
+
 // EstimateFor prices a request before it runs, which is what cost-aware routing
 // needs. The completion length is unknown up front, so this assumes the request
 // runs to MaxTokens: the pessimistic estimate, which keeps the router from
 // picking an expensive provider on an optimistic guess.
+//
+// An unpriced model estimates at infinity, for the same reason taken to its
+// end: cost routing would otherwise send everything to the one provider whose
+// price nobody knows.
 func (r Rates) EstimateFor(req Request) float64 {
+	if r.Unpriced {
+		return math.Inf(1)
+	}
 	return r.Cost(EstimatePromptTokens(req.Prompt), req.MaxTokens)
+}
+
+// ModelOf names the model a provider serves. A provider that does not say gets
+// its own name, because a metric label has to be something and an empty one
+// reads as a bug.
+//
+// It is the model that answered, never the one the caller asked for. Callers
+// can put anything in that field, and a caller-controlled label is an unbounded
+// one.
+func ModelOf(p Provider) string {
+	if m, ok := p.(interface{ Model() string }); ok && m.Model() != "" {
+		return m.Model()
+	}
+	return p.Name()
 }
 
 // Failure classifies why a provider refused a request. The router treats these

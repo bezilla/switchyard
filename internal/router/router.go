@@ -116,6 +116,10 @@ type Decision struct {
 	// Provider is who served it, empty if nobody did.
 	Provider string `json:"provider"`
 
+	// Model is what the serving provider runs, which is not necessarily what
+	// the caller asked for. Empty if nobody served it.
+	Model string `json:"model,omitempty"`
+
 	// Attempts is every provider considered, in the order considered.
 	Attempts []Attempt `json:"attempts"`
 
@@ -230,6 +234,7 @@ func (r *Router) order(req provider.Request) ([]*Target, Policy) {
 		// therefore reproducible. Free providers sort to the front, which is
 		// why the local provider's capacity limit matters: without it, cost
 		// routing would pin everything to a box that cannot hold it.
+		// Unpriced providers sort last: they estimate at infinity.
 		sort.SliceStable(out, func(i, j int) bool {
 			ci := out[i].Provider.Rates().EstimateFor(req)
 			cj := out[j].Provider.Rates().EstimateFor(req)
@@ -309,6 +314,7 @@ func (r *Router) Route(ctx context.Context, req provider.Request) (provider.Stre
 
 		record(Attempt{Provider: name, Outcome: OutcomeServed, Took: took})
 		d.Provider = name
+		d.Model = provider.ModelOf(t.Provider)
 		r.obs.Decided(d)
 		return &gatedStream{Stream: stream, br: t.Breaker}, d, nil
 	}

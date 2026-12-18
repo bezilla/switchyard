@@ -10,10 +10,6 @@
     "max_concurrent": 2,
     "start_timeout": "60s",
     "idle_timeout": "30s",
-    "probe_timeout": "3s",
-    "rates": {
-      "prompt_usd_per_mtok": 0,
-      "completion_usd_per_mtok": 0
-    }
+    "probe_timeout": "3s"
   }
 ]

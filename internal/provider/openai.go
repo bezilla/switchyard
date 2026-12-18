@@ -41,6 +41,7 @@ import (
 //     Next, so nothing is spent twice.
 type Upstream struct {
 	cfg    UpstreamConfig
+	rates  Rates
 	client *http.Client
 	apiKey string
 
@@ -99,10 +100,10 @@ type UpstreamConfig struct {
 	// scale as the simulated providers: lower is preferred.
 	Priority int `json:"priority"`
 
-	// Rates prices the upstream. Zero for anything self-hosted, which is the
-	// truth rather than a placeholder: the cost of a local model is not
-	// metered per token.
-	Rates Rates `json:"rates"`
+	// Rates used to price the upstream here. Prices now live in one file, and
+	// this field survives only so that an older config is told where its
+	// numbers went instead of being called a typo.
+	Rates json.RawMessage `json:"rates"`
 
 	// MaxConcurrent caps simultaneous streams, and for a real local model it
 	// is the most important field here. A single-GPU box serves one or two
@@ -136,7 +137,7 @@ const (
 
 // NewUpstream builds an upstream from config, filling defaults and rejecting
 // configuration that could only fail later at request time.
-func NewUpstream(cfg UpstreamConfig, key string) (*Upstream, error) {
+func NewUpstream(cfg UpstreamConfig, key string, rates Rates) (*Upstream, error) {
 	if strings.TrimSpace(cfg.Name) == "" {
 		return nil, errors.New("upstream: name is required")
 	}
@@ -159,6 +160,7 @@ func NewUpstream(cfg UpstreamConfig, key string) (*Upstream, error) {
 
 	return &Upstream{
 		cfg:    cfg,
+		rates:  rates,
 		apiKey: key,
 		client: &http.Client{
 			// No Timeout: a completion stream legitimately stays open for as
@@ -179,7 +181,7 @@ func NewUpstream(cfg UpstreamConfig, key string) (*Upstream, error) {
 func (u *Upstream) Name() string { return u.cfg.Name }
 
 // Rates implements Provider.
-func (u *Upstream) Rates() Rates { return u.cfg.Rates }
+func (u *Upstream) Rates() Rates { return u.rates }
 
 // Model reports the model identifier this upstream was configured with.
 func (u *Upstream) Model() string { return u.cfg.Model }
@@ -654,11 +656,7 @@ func (s *upstreamStream) Usage() Usage {
 		prompt, completion = s.reported.PromptTokens, s.reported.CompletionTokens
 	}
 	s.mu.Unlock()
-	return Usage{
-		PromptTokens:     prompt,
-		CompletionTokens: completion,
-		CostUSD:          s.up.Rates().Cost(prompt, completion),
-	}
+	return s.up.Rates().Usage(prompt, completion)
 }
 
 // Close implements Stream.

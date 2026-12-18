@@ -44,7 +44,7 @@ func testUpstream(t *testing.T, srv *httptest.Server, mutate func(*UpstreamConfi
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	up, err := NewUpstream(cfg, "")
+	up, err := NewUpstream(cfg, "", Rates{})
 	if err != nil {
 		t.Fatalf("NewUpstream: %v", err)
 	}
@@ -91,9 +91,8 @@ func TestUpstreamEstimatesUsageWhenUpstreamReportsNone(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	up := testUpstream(t, srv, func(c *UpstreamConfig) {
-		c.Rates = Rates{PromptUSDPerMTok: 1000, CompletionUSDPerMTok: 2000}
-	})
+	up := testUpstream(t, srv, nil)
+	up.rates = Rates{PromptUSDPerMTok: 1000, CompletionUSDPerMTok: 2000}
 	stream, err := up.Start(context.Background(), Request{Prompt: "12345678", MaxTokens: 16})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -290,7 +289,7 @@ func TestUpstreamProbeClassifiesAnUnreachableServer(t *testing.T) {
 	up, err := NewUpstream(UpstreamConfig{
 		Name: "gone", BaseURL: url + "/v1", Model: "m",
 		ProbeTimeout: Duration(500 * time.Millisecond),
-	}, "")
+	}, "", Rates{})
 	if err != nil {
 		t.Fatalf("NewUpstream: %v", err)
 	}
@@ -421,7 +420,7 @@ func TestLoadUpstreams(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := BuildUpstreams(cfgs, []string{"apex", "bargain", "local"}); err == nil {
+		if _, err := BuildUpstreams(cfgs, []string{"apex", "bargain", "local"}, Prices{}); err == nil {
 			t.Fatal("an upstream was allowed to take a simulated provider's name")
 		}
 	})
@@ -458,7 +457,7 @@ func TestShippedOllamaConfigParses(t *testing.T) {
 	if c.MaxConcurrent <= 0 {
 		t.Error("the shipped config must cap concurrency: an uncapped local model turns one slow request into ten")
 	}
-	if _, err := BuildUpstreams(cfgs, []string{"apex", "bargain", "local"}); err != nil {
+	if _, err := BuildUpstreams(cfgs, []string{"apex", "bargain", "local"}, Prices{}); err != nil {
 		t.Fatalf("BuildUpstreams: %v", err)
 	}
 }

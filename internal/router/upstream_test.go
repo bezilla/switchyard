@@ -68,7 +68,7 @@ func stalledUpstream(t *testing.T) *provider.Upstream {
 		StartTimeout: provider.Duration(40 * time.Millisecond),
 		IdleTimeout:  provider.Duration(40 * time.Millisecond),
 		ProbeTimeout: provider.Duration(time.Second),
-	}, "")
+	}, "", provider.Rates{})
 	if err != nil {
 		t.Fatalf("NewUpstream: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestRealRateLimitFailsOverWithoutOpeningTheCircuit(t *testing.T) {
 	up, err := provider.NewUpstream(provider.UpstreamConfig{
 		Name: "limited", BaseURL: srv.URL + "/v1", Model: "m",
 		StartTimeout: provider.Duration(time.Second),
-	}, "")
+	}, "", provider.Rates{})
 	if err != nil {
 		t.Fatalf("NewUpstream: %v", err)
 	}

@@ -208,7 +208,7 @@ func TestOpenAICompatibleUpstreamKeepsTheHeaderOrderingGuarantee(t *testing.T) {
 	upstream, err := provider.NewUpstream(provider.UpstreamConfig{
 		Name: "real", BaseURL: up.URL + "/v1", Model: "m",
 		StartTimeout: provider.Duration(5 * time.Second),
-	}, "")
+	}, "", provider.Rates{})
 	if err != nil {
 		t.Fatalf("NewUpstream: %v", err)
 	}

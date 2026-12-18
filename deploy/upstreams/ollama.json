@@ -17,10 +17,6 @@
     "idle_timeout": "30s",
     "probe_timeout": "3s",
 
-    "//rates": "Zero, and that is the truth rather than a placeholder: a model on your own hardware is not metered per token. The cost panel will show the spend rate fall when traffic moves here.",
-    "rates": {
-      "prompt_usd_per_mtok": 0,
-      "completion_usd_per_mtok": 0
-    }
+    "//price": "Not here. Every price lives in the pricing file, where ollama is already listed as free: a model on your own hardware is not metered per token. Rename this upstream and it becomes unpriced until you price the new name; see docs/cost-controls.md."
   }
 ]

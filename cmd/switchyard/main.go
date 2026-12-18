@@ -46,6 +46,8 @@ func run() error {
 			"let two passing health probes cut an open circuit's cooldown short (demo affordance; see DESIGN.md)")
 		upstreams = flag.String("upstreams", envString("SWITCHYARD_UPSTREAMS", ""),
 			"OpenAI-compatible upstreams as JSON, or @path to a file holding it; empty means simulated providers only")
+		pricing = flag.String("pricing", envString("SWITCHYARD_PRICING", ""),
+			"prices per provider and model as JSON, or @path to a file holding it; layered over the built-in table")
 		reqTimeout = flag.Duration("request-timeout", envDuration("SWITCHYARD_REQUEST_TIMEOUT", 30*time.Second),
 			"how long one synthetic request may take before the load generator gives up on it")
 	)
@@ -77,10 +79,15 @@ func run() error {
 	breakerCfg := breaker.DefaultConfig()
 	breakerCfg.ProbeEarlyRecovery = *earlyRecover
 
+	prices, err := provider.LoadPrices(*pricing)
+	if err != nil {
+		return err
+	}
+
 	targets := []*router.Target{
-		{Provider: provider.Apex(*seed), Priority: 10, Breaker: breaker.New(breakerCfg)},
-		{Provider: provider.Bargain(*seed), Priority: 20, Breaker: breaker.New(breakerCfg)},
-		{Provider: provider.Local(*seed), Priority: 30, Breaker: breaker.New(breakerCfg)},
+		{Provider: provider.Apex(*seed, prices), Priority: 10, Breaker: breaker.New(breakerCfg)},
+		{Provider: provider.Bargain(*seed, prices), Priority: 20, Breaker: breaker.New(breakerCfg)},
+		{Provider: provider.Local(*seed, prices), Priority: 30, Breaker: breaker.New(breakerCfg)},
 	}
 
 	// Real upstreams are added to the same target list, with the same breaker
@@ -96,7 +103,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	built, err := provider.BuildUpstreams(upstreamCfgs, []string{"apex", "bargain", "local"})
+	built, err := provider.BuildUpstreams(upstreamCfgs, []string{"apex", "bargain", "local"}, prices)
 	if err != nil {
 		return err
 	}
@@ -112,6 +119,15 @@ func run() error {
 			"model", up.Model(),
 			"priority", upstreamCfgs[i].Priority,
 			"max_concurrent", up.Capacity())
+	}
+
+	// Said at startup, once per provider, because the alternative is finding out
+	// from a spend panel that was wrong all month.
+	for _, t := range targets {
+		if t.Provider.Rates().Unpriced {
+			log.Warn("no price for this model: its cost will be reported as unknown, not as zero",
+				"provider", t.Name(), "model", provider.ModelOf(t.Provider))
+		}
 	}
 
 	rt := router.New(policy, tel.Observer(), targets...)

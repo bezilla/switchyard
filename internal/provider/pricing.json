@@ -1,0 +1,29 @@
+[
+  {
+    "//": "The built-in price table, compiled into the binary. An operator's own file (-pricing) is layered on top of it and wins where both name the same provider and model. The three simulated providers are priced in the same shape and rough magnitude as published frontier and commodity pricing without being any vendor's numbers: they are here so the cost panels move for the right reason, not so anyone can budget from them.",
+    "provider": "apex",
+    "model": "apex-large",
+    "prompt_usd_per_mtok": 3.00,
+    "completion_usd_per_mtok": 15.00
+  },
+  {
+    "provider": "bargain",
+    "model": "bargain-mini",
+    "prompt_usd_per_mtok": 0.25,
+    "completion_usd_per_mtok": 1.25
+  },
+  {
+    "//": "Free is a price. Writing the zeros down is what separates a model that costs nothing from one nobody has priced.",
+    "provider": "local",
+    "model": "local-7b",
+    "prompt_usd_per_mtok": 0,
+    "completion_usd_per_mtok": 0
+  },
+  {
+    "//": "The opt-in real model runs on the reader's own hardware, which is not metered per token whichever weights are loaded.",
+    "provider": "ollama",
+    "model": "*",
+    "prompt_usd_per_mtok": 0,
+    "completion_usd_per_mtok": 0
+  }
+]

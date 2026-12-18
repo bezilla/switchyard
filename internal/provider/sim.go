@@ -53,7 +53,10 @@ type RateLimit struct {
 
 // Config describes one simulated provider's personality.
 type Config struct {
-	Name  string
+	Name string
+
+	// Model is the model name this provider reports serving.
+	Model string
 	Rates Rates
 
 	// TTFT is time to first token: how long the provider thinks before it
@@ -148,6 +151,9 @@ func New(cfg Config) *Sim {
 
 // Name implements Provider.
 func (s *Sim) Name() string { return s.cfg.Name }
+
+// Model reports the model this provider claims to serve.
+func (s *Sim) Model() string { return s.cfg.Model }
 
 // Rates implements Provider.
 func (s *Sim) Rates() Rates { return s.cfg.Rates }
@@ -446,11 +452,7 @@ func (t *simStream) Usage() Usage {
 	t.mu.Lock()
 	completion := t.emitted
 	t.mu.Unlock()
-	return Usage{
-		PromptTokens:     t.promptTokens,
-		CompletionTokens: completion,
-		CostUSD:          t.sim.Rates().Cost(t.promptTokens, completion),
-	}
+	return t.sim.Rates().Usage(t.promptTokens, completion)
 }
 
 func (t *simStream) Close() error {
