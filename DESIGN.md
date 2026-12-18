@@ -447,6 +447,92 @@ routing was worth more than the wider guarantee on one route.
 
 ---
 
+## Every price lives in one file
+
+**Decision.** A single table, keyed by provider and model, prices everything. The
+simulated providers' prices ship in the binary; an operator's file is layered over
+them. Upstream configs no longer carry `rates`.
+
+**Why.** There were two places to write a price, one in Go and one per upstream,
+and a spend number is only worth arguing with if there is one answer to where it
+came from. Layered rather than replaced because the simulated three are always in
+the routing table, and pricing one real model should not mean copying them.
+
+**A missing price is not zero.** Zero is a claim, and the wrong one in the
+expensive direction: the model looks free on every panel and cost routing sends it
+everything. An unpriced model is marked as such all the way to the response, and
+sorts last.
+
+**Rejected: refusing to start without a price.** People would write a made-up one to
+get past it. The exception is `require_key` with a budget that rejects. Somebody is
+relying on that limit, and a limit that cannot see part of the spending is not one.
+
+**Rejected: shipping real vendors' prices.** They would be wrong within months and
+look exactly as authoritative as on the day they were right.
+
+---
+
+## Gateway keys are for attribution first
+
+**Decision.** A key maps to a name and a team. Without `require_key`, a missing or
+unrecognized key is served and attributed to `anonymous` or `unknown`.
+
+**Why.** The demo has to keep working as a bare `curl`, and OpenAI client libraries
+insist on some key, so a great many callers send a placeholder. Rejecting those by
+default would break every one of them to enforce something nobody had asked for.
+The cost is that budgets are advisory until `require_key` is on, which the
+documentation says in bold.
+
+Labels hold configured names only. One series per unrecognized key would hand
+anybody with `curl` control over the size of the metrics database.
+
+**Rejected: raw keys in the config file.** The same argument as `api_key_env`:
+nowhere to put a secret beats a scanner that catches it. A hash is safe to commit
+for a long random key, and is the only form that needs no secret delivery.
+
+**Rejected: a slow password hash.** bcrypt protects a guessable secret, and at tens
+of milliseconds a request it would cost more than everything else the gateway
+does. A 256-bit random key is not guessable.
+
+**Rejected: attributing the load generator's traffic to the demo's teams.** It was
+built that way first and made a better-looking dashboard. It also meant that
+generated traffic could spend a real team's budget. Synthetic callers now have a
+prefix that no key may use.
+
+---
+
+## Budgets reserve before they spend
+
+**Decision.** Admission holds the worst case a request could cost, and admits while
+spent plus held is under the limit. The hold is replaced by the real cost when the
+request ends.
+
+**Why.** Cost is known after the response and the decision is needed before it.
+Checking only what has been spent admits a whole burst on the last cent: in the
+test for this, 200 concurrent requests against a budget for ten. With the hold,
+ten get in, and the overshoot is at most the one request that crosses the line.
+
+**Rejected: refusing any request whose own worst case does not fit.** That never
+overshoots, and it strands the end of every budget, because the worst case is
+`max_tokens` at the dearest provider's price and most requests come nowhere near.
+
+**Rejected: routing to a free provider when the money runs out.** Tempting, with
+`local` sitting there. It answers with a different model because of a billing
+event, and the caller finds out from the quality.
+
+**Rejected: a shared store for spending.** Redis would make budgets survive a
+restart and span replicas, and would put a network dependency in front of every
+request to a gateway whose whole subject is surviving its dependencies. In memory
+is right for one replica and is documented as wrong for three. What it would take
+is in [ROADMAP.md](ROADMAP.md).
+
+**A refused request is not a failed one.** It stays out of
+`switchyard_requests_total` entirely rather than getting an outcome there. The SLO
+queries list the outcomes they count and would have ignored a new one, but the
+obvious alert, everything that is not `success`, would not have.
+
+---
+
 ## Third-party references are pinned to immutable identifiers
 
 **Decision.** GitHub Actions by full commit SHA, container images by digest,

@@ -36,6 +36,9 @@ llama.cpp's server or any hosted endpoint that speaks
    "max_concurrent": 2, "start_timeout": "60s" }]
 ```
 
+Give it a price as well, or its cost is reported as unknown. Prices go in the
+[pricing file](cost-controls.md#pricing), not here.
+
 An `api_key_env` field names an environment variable to read a bearer token
 from. There is deliberately nowhere to put the key itself.
 

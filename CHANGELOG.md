@@ -7,8 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Cost controls.** Spend and tokens are tracked per provider, model, team and
+  key. Budgets on a key or a team warn through a response header or refuse with a
+  429 before any provider is called. Gateway keys are optional, and configured as a
+  hash or an environment variable. See [docs/cost-controls.md](docs/cost-controls.md).
+- A pricing file, `-pricing`, with prices per provider and model. A model with no
+  price is reported as unpriced instead of costing $0.
+- An **AI spend** Grafana dashboard, and `make exhaust-budget` to watch a budget
+  run out.
+- Both inference endpoints report the model that answered, and
+  `POST /v1/chat/completions` now reports the estimated cost as well.
+
 ### Changed
 
+- `switchyard_cost_usd_total` and `switchyard_tokens_total` have `model`, `team` and
+  `key_name` labels. Queries that aggregate are unaffected; one that selects the
+  bare metric gets more series. A free provider now has a cost series at zero.
+- An upstream config that sets `rates` is refused, with a message naming the
+  pricing file. Prices used to be set in two places.
+- The compose demo's synthetic traffic is split between `loadgen-` callers with small
+  budgets, so about one request in ten is refused once `loadgen-batch` runs out.
+  `SWITCHYARD_ACCOUNTS= make up` turns that off.
 - The README is a short front door. The walkthrough moved to `docs/demo.md` and
   the real-provider guide to `docs/real-model.md`.
 - `.gitignore` covers `.env` files and local config at any depth.
@@ -45,6 +66,11 @@ three `refs/pull/N/head` refs carrying dependabot's identity stay out of it.
 tags first: old 38 accepted / 0 rejected, new 38 accepted / 0 rejected,
 disagreements 0.
 
+
+### Fixed
+
+- `SWITCHYARD_RPS=0` means no synthetic traffic. It was read as unset and became
+  12 requests a second, which in front of a real provider is a bill.
 
 ### Planned
 

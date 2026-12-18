@@ -187,7 +187,7 @@ curl -sS -N -X POST localhost:8080/v1/chat \
 
 ```
 data: {"completion_tokens":24,"estimated_cost_usd":0.0000305,"failovers":1,
-       "policy":"failover","prompt_tokens":2,"provider":"bargain","ttft_ms":834}
+       "model":"bargain-mini","policy":"failover","prompt_tokens":2,"provider":"bargain","ttft_ms":834}
 ```
 
 `make reset` puts everything back.
@@ -201,6 +201,7 @@ make spike-traffic       # 45 rps: find the edge of the failover capacity
 make policy-cost         # route cheapest-first instead of primary-first
 make state               # current routing and health state, as JSON
 make ask                 # send one request and watch tokens stream
+make exhaust-budget      # spend one key's budget: served, warned, refused
 make reset               # everything back to healthy
 make down
 ```
@@ -239,8 +240,9 @@ The make targets above are thin wrappers over this HTTP surface:
 | `POST /admin/recovery` | `{"probe_early_recovery":true}` |
 | `GET /healthz`, `GET /readyz` | process liveness; whether any provider can serve |
 
-None of these are authenticated. That is deliberate for a demo and is reason
-enough on its own not to expose this anywhere public.
+None of these are authenticated by default. Gateway keys can be required on the
+`/v1` endpoints ([cost controls](cost-controls.md#keys-and-teams)); the admin
+endpoints never are, which is reason enough not to expose this anywhere public.
 
 ## The OpenAI-compatible endpoint
 
@@ -256,7 +258,8 @@ both the headers and the body:
   "choices": [{ "index": 0, "message": {"role": "assistant", "content": "..."},
                 "finish_reason": "stop" }],
   "usage": {"prompt_tokens": 52, "completion_tokens": 60, "total_tokens": 112},
-  "switchyard": {"provider": "ollama", "policy": "failover", "failovers": 0} }
+  "switchyard": {"provider": "ollama", "policy": "failover", "failovers": 0,
+                 "model": "qwen2.5:0.5b", "estimated_cost_usd": 0} }
 ```
 
 **It does not stream, and it says so.** A request carrying `"stream": true` is

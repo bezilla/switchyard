@@ -93,16 +93,27 @@ simulated adapters have no such mechanism and inventing one for them would prove
 nothing, because the hard part is not the gateway's side of the contract — it is
 that real providers implement it inconsistently, or not at all.
 
+**Budgets that survive a restart and span replicas.** Spending is kept in memory, so
+a restart forgets it and three replicas each allow the full limit. Fixing that
+means a shared store, and then deciding what happens when the store is down.
+Refusing every request turns a billing feature into an outage; allowing them means
+the limit is gone exactly when nobody is watching. The half-answer, reading the
+period's spend back from Prometheus at startup, covers restarts and not replicas,
+and makes the gateway depend on the thing that monitors it.
+
 ---
 
 ## Not planned
 
 The [Scope](README.md#scope) section of the README lists what switchyard deliberately
 excludes — no custom frontend, no per-vendor provider adapters, no LLM analysis
-layer, no Kubernetes mode, no auth. Those are decisions rather than gaps, and
-nothing above changes them.
+layer, no Kubernetes mode. Those are decisions rather than gaps, and nothing
+above changes them.
 
-One of them moved. "No real provider adapters" is now one *generic*
+Two of them moved. "No auth" is now optional gateway keys on the inference
+endpoints, because spend cannot be attributed to nobody. What stays excluded is
+everything past that: users, roles, key issuing, and any protection for the admin
+endpoints, which exist to break things and belong on a private network. And "No real provider adapters" is now one *generic*
 OpenAI-compatible adapter and an opt-in profile pointing it at a model on your
 own machine. What stays excluded is a per-vendor adapter for each hosted API,
 and the simulated providers stay the default: reproducible failure injection is
