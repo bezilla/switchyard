@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A GitHub Action that reviews plans.** `actions/plan-review` comments on a pull
+  request with the destroys, IAM changes and public exposure in an OpenTofu or
+  Terraform plan. Fixed rules find them, and a model behind the gateway explains
+  them. `make plan-review` shows it with no account and no pull request. See
+  [its README](actions/plan-review/README.md).
 - **Cost controls.** Spend and tokens are tracked per provider, model, team and
   key. Budgets on a key or a team warn through a response header or refuse with a
   429 before any provider is called. Gateway keys are optional, and configured as a

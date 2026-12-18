@@ -56,6 +56,7 @@ If a port is taken, set `GRAFANA_PORT`, `SWITCHYARD_PORT` or `PROMETHEUS_PORT`.
 | `internal/provider` | simulated providers and the OpenAI-compatible adapter |
 | `internal/accounts` | gateway keys, teams and budgets |
 | `internal/server` | the HTTP API |
+| `actions/plan-review` | the plan review GitHub Action |
 | `test/e2e` | breaks a provider and asserts on the metrics |
 
 [DESIGN.md](DESIGN.md) has the decisions and the alternatives that lost.
@@ -82,6 +83,16 @@ make exhaust-budget   # one demo key: served, then warned, then refused
 The [AI spend dashboard](http://localhost:3000/d/switchyard-ai-spend) shows where the
 money went. [docs/cost-controls.md](docs/cost-controls.md) covers pricing, gateway
 keys, and what a budget does not guarantee.
+
+## Plan review
+
+[`actions/plan-review`](actions/plan-review/README.md) is a GitHub Action that uses
+the gateway. It comments on a pull request with what an OpenTofu or Terraform plan
+destroys, opens up or grants. Fixed rules find those; the model only explains them.
+
+```sh
+make plan-review      # fixture plans, a local gateway, a stub for the model
+```
 
 ## Scope
 
