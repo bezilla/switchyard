@@ -54,6 +54,7 @@ If a port is taken, set `GRAFANA_PORT`, `SWITCHYARD_PORT` or `PROMETHEUS_PORT`.
 | `internal/router` | candidate ordering, failover, health probes |
 | `internal/breaker` | the circuit breaker and its recovery ramp |
 | `internal/provider` | simulated providers and the OpenAI-compatible adapter |
+| `internal/accounts` | gateway keys, teams and budgets |
 | `internal/server` | the HTTP API |
 | `test/e2e` | breaks a provider and asserts on the metrics |
 
@@ -69,12 +70,25 @@ make break-ollama  # stops its container; traffic fails over
 No account or API key, but the Ollama image is about 7 GB. The adapter works with
 any OpenAI-compatible endpoint. See [docs/real-model.md](docs/real-model.md).
 
+## Cost controls
+
+Every request is priced by provider and model, and counted against a team. Budgets
+warn, or refuse the request before a provider is called.
+
+```sh
+make exhaust-budget   # one demo key: served, then warned, then refused
+```
+
+The [AI spend dashboard](http://localhost:3000/d/switchyard-ai-spend) shows where the
+money went. [docs/cost-controls.md](docs/cost-controls.md) covers pricing, gateway
+keys, and what a budget does not guarantee.
+
 ## Scope
 
 This demonstrates routing behavior. It is not a production gateway.
 
-- **No authentication**, including on the admin endpoints that break things. Keep
-  it off public networks.
+- **Keys are optional, and only on the `/v1` endpoints.** Nothing protects the admin
+  endpoints that break things. Keep it off public networks.
 - **Simulated latency, failures and prices are plausible, not measured.** Cost
   panels are right about direction and wrong about dollars.
 - **No mid-stream failover, retry budgets or multi-tenancy.**
