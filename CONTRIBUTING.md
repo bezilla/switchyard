@@ -1,8 +1,9 @@
 # Contributing
 
-This is a solo repository. Changes land by direct push to `main`, with CI
-enforced on every push, and pull requests are not merged here. That is a
-standing policy rather than a judgment on any particular change.
+This is a solo repository. The maintainer's changes go through a pull request so
+CI runs first, then land as a local fast-forward pushed to `main`. Outside pull
+requests are not merged here. That is a standing policy rather than a judgment
+on any particular change.
 
 The mechanical reason, so it does not have to be guessed at: every commit on
 `main` has to carry one canonical identity, and every server-side merge mode
@@ -138,7 +139,6 @@ So an update is hand-work either way:
 ```sh
 go get example.com/mod@vX.Y.Z && go mod tidy
 make check
-git push origin main
 ```
 
 `govulncheck` runs in CI on every push, so a dependency with a known advisory on

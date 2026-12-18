@@ -6,7 +6,25 @@ needed to build, run, test or read the project; see
 
 ---
 
+## Landing a change
+
+`main` requires a pull request and six passing checks. Push a branch, open a pull
+request, wait for the checks, then fast-forward:
+
+```sh
+git switch main
+git merge --ff-only <branch>
+git push origin main
+```
+
+The commit that lands is the one the checks ran on, so the push is accepted and
+the pull request closes as merged. The merge button is never used.
+
+---
+
 ## Pushing when the required checks have not run yet
+
+The fallback, for a commit that cannot go through a pull request first.
 
 `main` is protected, and the protection requires all six CI checks to pass on
 the commit being pushed. Both workflows trigger on `push` to `main`, so a new

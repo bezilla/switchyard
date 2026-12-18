@@ -14,5 +14,11 @@ vendor/
 .vscode/
 *.swp
 
-# Local compose state
-/deploy/.env
+# Local environment and config. Examples are committed; real values are not.
+.env
+.env.*
+!.env.example
+*.local.json
+*.local.yml
+*.local.yaml
+docker-compose.override.yml
