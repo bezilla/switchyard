@@ -1,0 +1,196 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.12.6",
+  "variables": {
+    "db_password": {
+      "value": "FAKE-SENSITIVE-variable"
+    }
+  },
+  "planned_values": {
+    "outputs": {
+      "dsn": {
+        "sensitive": true,
+        "value": "FAKE-SENSITIVE-output"
+      }
+    },
+    "root_module": {
+      "resources": []
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_security_group_rule.admin[\"ssh\"]",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "admin",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "type": "ingress",
+          "protocol": "tcp",
+          "from_port": 22,
+          "to_port": 22,
+          "cidr_blocks": [
+            "10.0.0.0/8",
+            "0.0.0.0/0"
+          ],
+          "ipv6_cidr_blocks": null,
+          "prefix_list_ids": null,
+          "description": "FAKE-UNMARKED-description"
+        },
+        "after_unknown": {
+          "id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_ingress_rule.partner",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule",
+      "name": "partner",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "ip_protocol": "tcp",
+          "from_port": 443,
+          "to_port": 443
+        },
+        "after_unknown": {
+          "cidr_ipv4": true,
+          "id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.assets",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "assets",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "bucket": "example-assets",
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lb.web",
+      "mode": "managed",
+      "type": "aws_lb",
+      "name": "web",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "internal": false,
+          "idle_timeout": 60
+        },
+        "after": {
+          "internal": false,
+          "idle_timeout": 120
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    }
+  ],
+  "output_changes": {
+    "dsn": {
+      "actions": [
+        "update"
+      ],
+      "before": "FAKE-SENSITIVE-output-before",
+      "after": "FAKE-SENSITIVE-output-after",
+      "after_unknown": false,
+      "before_sensitive": true,
+      "after_sensitive": true
+    }
+  },
+  "prior_state": {
+    "format_version": "1.0",
+    "values": {
+      "root_module": {
+        "resources": [
+          {
+            "address": "example",
+            "values": {
+              "token": "FAKE-SENSITIVE-prior-state"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "name": "aws",
+        "expressions": {
+          "secret_key": {
+            "constant_value": "FAKE-SENSITIVE-provider-config"
+          }
+        }
+      }
+    },
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_security_group_rule.admin",
+          "mode": "managed",
+          "type": "aws_security_group_rule",
+          "name": "admin",
+          "expressions": {
+            "cidr_blocks": {
+              "constant_value": [
+                "10.0.0.0/8",
+                "0.0.0.0/0"
+              ]
+            }
+          }
+        },
+        {
+          "address": "aws_vpc_security_group_ingress_rule.partner",
+          "mode": "managed",
+          "type": "aws_vpc_security_group_ingress_rule",
+          "name": "partner",
+          "expressions": {
+            "cidr_ipv4": {
+              "references": [
+                "aws_eip.partner.public_ip",
+                "aws_eip.partner"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "timestamp": "2026-01-01T00:00:00Z",
+  "errored": false
+}

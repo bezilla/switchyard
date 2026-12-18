@@ -1,0 +1,63 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.12.6",
+  "variables": {
+    "db_password": {
+      "value": "FAKE-SENSITIVE-variable"
+    }
+  },
+  "planned_values": {
+    "outputs": {
+      "dsn": {
+        "sensitive": true,
+        "value": "FAKE-SENSITIVE-output"
+      }
+    },
+    "root_module": {
+      "resources": []
+    }
+  },
+  "resource_changes": [],
+  "output_changes": {
+    "dsn": {
+      "actions": [
+        "update"
+      ],
+      "before": "FAKE-SENSITIVE-output-before",
+      "after": "FAKE-SENSITIVE-output-after",
+      "after_unknown": false,
+      "before_sensitive": true,
+      "after_sensitive": true
+    }
+  },
+  "prior_state": {
+    "format_version": "1.0",
+    "values": {
+      "root_module": {
+        "resources": [
+          {
+            "address": "example",
+            "values": {
+              "token": "FAKE-SENSITIVE-prior-state"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "name": "aws",
+        "expressions": {
+          "secret_key": {
+            "constant_value": "FAKE-SENSITIVE-provider-config"
+          }
+        }
+      }
+    },
+    "root_module": {}
+  },
+  "timestamp": "2026-01-01T00:00:00Z",
+  "errored": false
+}

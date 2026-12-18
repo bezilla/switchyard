@@ -1,0 +1,248 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.12.6",
+  "variables": {
+    "db_password": {
+      "value": "FAKE-SENSITIVE-variable"
+    }
+  },
+  "planned_values": {
+    "outputs": {
+      "dsn": {
+        "sensitive": true,
+        "value": "FAKE-SENSITIVE-output"
+      }
+    },
+    "root_module": {
+      "resources": []
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_iam_role.deploy",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "deploy",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "name": "deploy",
+          "assume_role_policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Federated\": \"arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com\"}, \"Action\": \"sts:AssumeRoleWithWebIdentity\", \"Condition\": {\"StringEquals\": {\"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\", \"token.actions.githubusercontent.com:sub\": \"repo:example/example:ref:refs/heads/main\"}}}]}",
+          "inline_policy": [],
+          "managed_policy_arns": null
+        },
+        "after": {
+          "name": "deploy",
+          "assume_role_policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Federated\": \"arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com\"}, \"Action\": \"sts:AssumeRoleWithWebIdentity\", \"Condition\": {\"StringEquals\": {\"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\"}}}]}",
+          "inline_policy": [],
+          "managed_policy_arns": null
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_iam_role_policy_attachment.deploy",
+      "mode": "managed",
+      "type": "aws_iam_role_policy_attachment",
+      "name": "deploy",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "role": "deploy",
+          "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess"
+        },
+        "after_unknown": {
+          "id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.web.kubernetes_service_v1.web",
+      "mode": "managed",
+      "type": "kubernetes_service_v1",
+      "name": "web",
+      "provider_name": "registry.opentofu.org/hashicorp/kubernetes",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "metadata": [
+            {
+              "name": "web",
+              "annotations": null
+            }
+          ],
+          "spec": [
+            {
+              "type": "LoadBalancer"
+            }
+          ]
+        },
+        "after_unknown": {
+          "id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "kubernetes_cluster_role_binding_v1.ops",
+      "mode": "managed",
+      "type": "kubernetes_cluster_role_binding_v1",
+      "name": "ops",
+      "provider_name": "registry.opentofu.org/hashicorp/kubernetes",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "metadata": [
+            {
+              "name": "ops"
+            }
+          ],
+          "role_ref": [
+            {
+              "api_group": "rbac.authorization.k8s.io",
+              "kind": "ClusterRole",
+              "name": "cluster-admin"
+            }
+          ],
+          "subject": [
+            {
+              "kind": "Group",
+              "name": "ops"
+            }
+          ]
+        },
+        "after_unknown": {
+          "id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_lambda_function.hooks",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "hooks",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "function_name": "hooks",
+          "memory_size": 128,
+          "environment": [
+            {
+              "variables": {
+                "TOKEN": "FAKE-UNMARKED-old-env"
+              }
+            }
+          ]
+        },
+        "after": {
+          "function_name": "hooks",
+          "memory_size": 256,
+          "environment": [
+            {
+              "variables": {
+                "TOKEN": "FAKE-UNMARKED-new-env"
+              }
+            }
+          ]
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "helm_release.ingress",
+      "mode": "managed",
+      "type": "helm_release",
+      "name": "ingress",
+      "provider_name": "registry.opentofu.org/hashicorp/helm",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "name": "ingress",
+          "version": "1.0.0",
+          "values": [
+            "FAKE-UNMARKED-helm-values"
+          ]
+        },
+        "after": {
+          "name": "ingress",
+          "version": "1.1.0",
+          "values": [
+            "FAKE-UNMARKED-helm-values"
+          ]
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    }
+  ],
+  "output_changes": {
+    "dsn": {
+      "actions": [
+        "update"
+      ],
+      "before": "FAKE-SENSITIVE-output-before",
+      "after": "FAKE-SENSITIVE-output-after",
+      "after_unknown": false,
+      "before_sensitive": true,
+      "after_sensitive": true
+    }
+  },
+  "prior_state": {
+    "format_version": "1.0",
+    "values": {
+      "root_module": {
+        "resources": [
+          {
+            "address": "example",
+            "values": {
+              "token": "FAKE-SENSITIVE-prior-state"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "name": "aws",
+        "expressions": {
+          "secret_key": {
+            "constant_value": "FAKE-SENSITIVE-provider-config"
+          }
+        }
+      }
+    },
+    "root_module": {}
+  },
+  "timestamp": "2026-01-01T00:00:00Z",
+  "errored": false
+}

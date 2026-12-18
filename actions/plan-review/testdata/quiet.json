@@ -1,0 +1,106 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.12.6",
+  "variables": {
+    "db_password": {
+      "value": "FAKE-SENSITIVE-variable"
+    }
+  },
+  "planned_values": {
+    "outputs": {
+      "dsn": {
+        "sensitive": true,
+        "value": "FAKE-SENSITIVE-output"
+      }
+    },
+    "root_module": {
+      "resources": []
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_cloudwatch_metric_alarm.cpu",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "cpu",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "threshold": 80
+        },
+        "after": {
+          "threshold": 90
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_vpc.main",
+      "mode": "managed",
+      "type": "aws_vpc",
+      "name": "main",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "cidr_block": "10.0.0.0/16"
+        },
+        "after": {
+          "cidr_block": "10.0.0.0/16"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    }
+  ],
+  "output_changes": {
+    "dsn": {
+      "actions": [
+        "update"
+      ],
+      "before": "FAKE-SENSITIVE-output-before",
+      "after": "FAKE-SENSITIVE-output-after",
+      "after_unknown": false,
+      "before_sensitive": true,
+      "after_sensitive": true
+    }
+  },
+  "prior_state": {
+    "format_version": "1.0",
+    "values": {
+      "root_module": {
+        "resources": [
+          {
+            "address": "example",
+            "values": {
+              "token": "FAKE-SENSITIVE-prior-state"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "name": "aws",
+        "expressions": {
+          "secret_key": {
+            "constant_value": "FAKE-SENSITIVE-provider-config"
+          }
+        }
+      }
+    },
+    "root_module": {}
+  },
+  "timestamp": "2026-01-01T00:00:00Z",
+  "errored": false
+}

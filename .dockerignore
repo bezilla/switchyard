@@ -3,5 +3,6 @@
 .githooks
 deploy
 test
+actions
 dist
 *.md

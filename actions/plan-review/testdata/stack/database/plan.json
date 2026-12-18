@@ -1,0 +1,176 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.12.6",
+  "variables": {
+    "db_password": {
+      "value": "FAKE-SENSITIVE-variable"
+    }
+  },
+  "planned_values": {
+    "outputs": {
+      "dsn": {
+        "sensitive": true,
+        "value": "FAKE-SENSITIVE-output"
+      }
+    },
+    "root_module": {
+      "resources": []
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.orders",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "orders",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete",
+          "create"
+        ],
+        "before": {
+          "allocated_storage": 100,
+          "engine": "postgres",
+          "engine_version": "16.4",
+          "identifier": "orders",
+          "password": "FAKE-SENSITIVE-old-password",
+          "publicly_accessible": false,
+          "username": "app",
+          "tags": {
+            "owner": "FAKE-UNMARKED-tag"
+          }
+        },
+        "after": {
+          "allocated_storage": 100,
+          "engine": "postgres",
+          "engine_version": "17.2",
+          "identifier": "orders-v2",
+          "password": "FAKE-SENSITIVE-new-password",
+          "publicly_accessible": true,
+          "username": "app",
+          "tags": {
+            "owner": "FAKE-UNMARKED-tag"
+          }
+        },
+        "after_unknown": {
+          "arn": true,
+          "endpoint": true
+        },
+        "before_sensitive": {
+          "password": true
+        },
+        "after_sensitive": {
+          "password": true
+        },
+        "replace_paths": [
+          [
+            "identifier"
+          ]
+        ]
+      }
+    },
+    {
+      "address": "aws_db_parameter_group.orders",
+      "mode": "managed",
+      "type": "aws_db_parameter_group",
+      "name": "orders",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "family": "postgres17",
+          "parameter": [
+            {
+              "name": "log_statement",
+              "value": "none"
+            }
+          ]
+        },
+        "after": {
+          "family": "postgres17",
+          "parameter": [
+            {
+              "name": "log_statement",
+              "value": "ddl"
+            }
+          ]
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_secretsmanager_secret_version.orders",
+      "mode": "managed",
+      "type": "aws_secretsmanager_secret_version",
+      "name": "orders",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "secret_id": "orders",
+          "secret_string": "FAKE-SENSITIVE-old-secret"
+        },
+        "after": {
+          "secret_id": "orders",
+          "secret_string": "FAKE-SENSITIVE-new-secret"
+        },
+        "after_unknown": {},
+        "before_sensitive": {
+          "secret_string": true
+        },
+        "after_sensitive": {
+          "secret_string": true
+        }
+      }
+    }
+  ],
+  "output_changes": {
+    "dsn": {
+      "actions": [
+        "update"
+      ],
+      "before": "FAKE-SENSITIVE-output-before",
+      "after": "FAKE-SENSITIVE-output-after",
+      "after_unknown": false,
+      "before_sensitive": true,
+      "after_sensitive": true
+    }
+  },
+  "prior_state": {
+    "format_version": "1.0",
+    "values": {
+      "root_module": {
+        "resources": [
+          {
+            "address": "example",
+            "values": {
+              "token": "FAKE-SENSITIVE-prior-state"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "name": "aws",
+        "expressions": {
+          "secret_key": {
+            "constant_value": "FAKE-SENSITIVE-provider-config"
+          }
+        }
+      }
+    },
+    "root_module": {}
+  },
+  "timestamp": "2026-01-01T00:00:00Z",
+  "errored": false
+}

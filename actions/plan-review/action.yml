@@ -1,0 +1,83 @@
+name: Plan review
+description: Comment on a pull request with what is risky in an OpenTofu or Terraform plan, explained through a Switchyard gateway.
+author: Paul Bezilla
+
+inputs:
+  plans:
+    description: Plan JSON from `tofu show -json`. One file, glob or directory per line; a directory is searched for plan.json.
+    required: true
+  name:
+    description: What was planned, such as a stack. Each name gets its own comment on the pull request.
+    default: plan
+  endpoint:
+    description: Base URL of the Switchyard gateway. Must be https unless the host is local, private or in-cluster.
+    default: ""
+  api-key:
+    description: Gateway key. Without it or an endpoint, the comment has the findings and no explanation.
+    default: ""
+  max-tokens:
+    description: Cap on the explanation. A gateway budget sets this much aside while the request runs.
+    default: "600"
+  timeout-seconds:
+    description: How long to wait for the gateway, retry included.
+    default: "60"
+  require-explanation:
+    description: Fail the job, after commenting, when there are changes and no explanation.
+    default: "false"
+  dry-run:
+    description: Write the comment to the step summary instead of the pull request.
+    default: "false"
+  comment-file:
+    description: Also write the comment to this file.
+    default: ""
+  pull-request:
+    description: Pull request number.
+    default: ${{ github.event.pull_request.number }}
+  github-token:
+    description: Token that posts the comment. Needs pull-requests write, and nothing else.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      with:
+        go-version-file: ${{ github.action_path }}/../../go.mod
+        # There are no dependencies to cache, and the cache key would come from
+        # the calling repository.
+        cache: false
+
+    # Built apart from the step that holds the key and the token. The output
+    # goes to a directory of its own: RUNNER_TEMP is shared, and this action can
+    # run more than once in a job.
+    - name: Build
+      id: build
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        GOPROXY: "off" # standard library only; a dependency would fail here
+        GOWORK: "off"
+      run: |
+        set -euo pipefail
+        out="$(mktemp -d "$RUNNER_TEMP/plan-review.XXXXXX")/plan-review"
+        go -C "$ACTION_PATH" build -trimpath -o "$out" .
+        echo "bin=$out" >> "$GITHUB_OUTPUT"
+
+    # Inputs arrive as environment variables and never as part of the script.
+    - name: Review
+      shell: bash
+      env:
+        PLAN_REVIEW_BIN: ${{ steps.build.outputs.bin }}
+        PLAN_REVIEW_PLANS: ${{ inputs.plans }}
+        PLAN_REVIEW_NAME: ${{ inputs.name }}
+        PLAN_REVIEW_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        PLAN_REVIEW_ENDPOINT: ${{ inputs.endpoint }}
+        PLAN_REVIEW_API_KEY: ${{ inputs.api-key }}
+        PLAN_REVIEW_MAX_TOKENS: ${{ inputs.max-tokens }}
+        PLAN_REVIEW_TIMEOUT_SECONDS: ${{ inputs.timeout-seconds }}
+        PLAN_REVIEW_REQUIRE_EXPLANATION: ${{ inputs.require-explanation }}
+        PLAN_REVIEW_DRY_RUN: ${{ inputs.dry-run }}
+        PLAN_REVIEW_COMMENT_FILE: ${{ inputs.comment-file }}
+        PLAN_REVIEW_PULL_REQUEST: ${{ inputs.pull-request }}
+        PLAN_REVIEW_GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: '"$PLAN_REVIEW_BIN"'
