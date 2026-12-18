@@ -42,6 +42,16 @@ services:
       # ollama config; any other endpoint is another file in the same place.
       SWITCHYARD_UPSTREAMS: "${SWITCHYARD_UPSTREAMS:-}"
 
+      # Who is calling and what they may spend. The demo's callers by default,
+      # whose keys are published and whose budgets are small enough to run out
+      # while you watch. Set it to an empty string for no keys and no budgets
+      # -- which is why this says - and not :-.
+      SWITCHYARD_ACCOUNTS: "${SWITCHYARD_ACCOUNTS-@/etc/switchyard/accounts/demo.json}"
+
+      # Prices for anything beyond the simulated providers, as JSON or @path.
+      # Layered over the table built into the binary.
+      SWITCHYARD_PRICING: "${SWITCHYARD_PRICING:-}"
+
       # How long the load generator waits for one completion. Thirty seconds
       # fits the simulated providers with room to spare. A real model on a CPU
       # needs far more -- a 250-token answer at 300ms per token runs past a
@@ -50,6 +60,8 @@ services:
       SWITCHYARD_REQUEST_TIMEOUT: "${SWITCHYARD_REQUEST_TIMEOUT:-30s}"
     volumes:
       - ./deploy/upstreams:/etc/switchyard/upstreams:ro
+      - ./deploy/accounts:/etc/switchyard/accounts:ro
+      - ./deploy/pricing:/etc/switchyard/pricing:ro
     depends_on:
       # Only meaningful under the ollama profile. required:false makes this a
       # no-op when the profile is off, which is what keeps the default stack a

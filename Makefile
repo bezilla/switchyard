@@ -226,6 +226,10 @@ ask: ## Send one request through the gateway and stream the answer
 		-H 'content-type: application/json' \
 		-d '{"prompt":"Why does a gateway need to know the difference between a 429 and a 503?","max_tokens":80}'
 
+.PHONY: exhaust-budget
+exhaust-budget: ## Spend one key's budget by hand: served, then warned, then refused
+	@GATEWAY=$(GATEWAY) bash scripts/exhaust-budget.sh
+
 # ── checks ────────────────────────────────────────────────────────────────────
 
 .PHONY: build

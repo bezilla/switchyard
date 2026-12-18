@@ -240,6 +240,11 @@ printf '  providers with successful requests: %s\n' "$prom_providers"
 [ "$prom_providers" -ge 2 ] ||
 	die "prometheus sees $prom_providers provider(s) with traffic; the failover is not visible in the scraped data"
 
+# ── cost controls ─────────────────────────────────────────────────────────────
+# Here rather than in a job of its own: the stack is up, and it has just had the
+# two kinds of traffic -- expensive, then cheap -- that make spend worth looking at.
+GATEWAY="$GATEWAY" PROM="$PROM" bash "$(dirname "$0")/spend.sh" || exit 1
+
 step 'totals'
 printf '  steady state:  apex %d, bargain %d, local %d\n' "$a_apex" "$a_bargain" "$a_local"
 printf '  apex broken:   apex +%d (%d%% of its former rate), bargain +%d, local +%d, dropped %d, availability %d%%\n' \

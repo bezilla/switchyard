@@ -1,0 +1,12 @@
+[
+  {
+    "//": "A template for pricing a real upstream; nothing loads it by default. The numbers are placeholders. Copy them from your provider's own pricing page, and record where and when in source and as_of so the next reader can tell whether they have gone stale.",
+    "provider": "hosted",
+    "//model": "Exactly the upstream's configured model, or * for every model it serves.",
+    "model": "example-model",
+    "prompt_usd_per_mtok": 1.00,
+    "completion_usd_per_mtok": 4.00,
+    "source": "https://example.com/pricing",
+    "as_of": "2000-01-01"
+  }
+]

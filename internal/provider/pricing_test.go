@@ -62,6 +62,14 @@ func TestOperatorPricesLayerOverTheBuiltInTable(t *testing.T) {
 	}
 }
 
+// The template people copy has to load.
+func TestShippedPricingExampleParses(t *testing.T) {
+	p := mustPrices(t, "@../../deploy/pricing/example.json")
+	if got := p.For("hosted", "example-model"); got != (Rates{PromptUSDPerMTok: 1, CompletionUSDPerMTok: 4}) {
+		t.Errorf("the example prices %+v", got)
+	}
+}
+
 func TestPricingRefusesAnAmbiguousFile(t *testing.T) {
 	cases := map[string]string{
 		"missing output price": `[{"provider": "x", "model": "m", "prompt_usd_per_mtok": 1}]`,

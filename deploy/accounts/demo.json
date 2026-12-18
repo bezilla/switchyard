@@ -1,0 +1,60 @@
+{
+  "//": "The demo's callers. Each key is the literal string switchyard-demo-key-<name>, published here on purpose: these are not secrets and must not be reused as any. To make a real one: key=$(openssl rand -hex 32); printf %s \"$key\" | shasum -a 256. Put the hash here and give the key to the caller. docs/cost-controls.md has every field.",
+
+  "//require_key": "Off, so a bare curl still works and is counted as anonymous. While it is off, any caller can step around a budget by leaving out the key.",
+  "require_key": false,
+
+  "keys": [
+    {
+      "//": "make exhaust-budget uses this one.",
+      "name": "plan-review",
+      "team": "platform",
+      "sha256": "8699f8787d03dfcd3efbad38cbf0b6b9234133ee7d7d16dcefcde233768da674"
+    },
+    {
+      "name": "notebooks",
+      "team": "research",
+      "sha256": "9c82f319c89b613e3405fc6867311836fea9e0760f9a9167ff5b1a1cecfcab18"
+    }
+  ],
+
+  "//synthetic": "The load generator's traffic, split so the spend panels have more than one line. These show up as loadgen-checkout and so on, and no key can be given a name like that: generated traffic is never a real team's.",
+  "synthetic": [
+    { "name": "checkout", "share": 5 },
+    { "name": "search", "share": 4 },
+    { "name": "batch", "share": 1 }
+  ],
+
+  "budgets": [
+    {
+      "//": "A handful of requests by hand is enough to go through warned to refused.",
+      "key": "plan-review",
+      "limit_usd": 0.01,
+      "period": "5m",
+      "warn_at": 0.5,
+      "action": "reject"
+    },
+    {
+      "//": "Crossed after about a minute and a half at the default load. Requests keep being served.",
+      "team": "loadgen-checkout",
+      "limit_usd": 1.00,
+      "period": "5m",
+      "action": "warn"
+    },
+    {
+      "//": "Comfortably inside its limit, so there is something healthy to compare with.",
+      "team": "loadgen-search",
+      "limit_usd": 40.00,
+      "period": "1h",
+      "action": "warn"
+    },
+    {
+      "//": "Runs out in a little over a minute, and then one synthetic request in ten is refused until the period turns over.",
+      "team": "loadgen-batch",
+      "limit_usd": 0.15,
+      "period": "5m",
+      "warn_at": 0.5,
+      "action": "reject"
+    }
+  ]
+}

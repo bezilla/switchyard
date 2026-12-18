@@ -177,3 +177,28 @@ func TestEmptySpecIsAnOpenBook(t *testing.T) {
 	}
 	h.Settle(1e9)
 }
+
+// The demo's accounts file and the script that uses it are published together,
+// and have to keep agreeing about what the keys are.
+func TestShippedDemoAccounts(t *testing.T) {
+	b, err := Load("@../../deploy/accounts/demo.json", nil)
+	if err != nil {
+		t.Fatalf("the shipped demo accounts do not parse: %v", err)
+	}
+	want := map[string]string{"notebooks": "research", "plan-review": "platform"}
+	if b.Keys() != len(want) {
+		t.Errorf("%d keys, want %d", b.Keys(), len(want))
+	}
+	for key, team := range want {
+		got, err := b.Identify("Bearer switchyard-demo-key-" + key)
+		if err != nil || got != (Caller{Key: key, Team: team}) {
+			t.Errorf("the published key for %s identifies %+v, %v", key, got, err)
+		}
+	}
+	if b.RequireKey() {
+		t.Error("the demo must keep serving a curl with no key")
+	}
+	if !b.Rejects() {
+		t.Error("the demo should have a budget that refuses something")
+	}
+}
