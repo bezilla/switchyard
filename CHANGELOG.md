@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README is a short front door. The walkthrough moved to `docs/demo.md` and
   the real-provider guide to `docs/real-model.md`.
 - `.gitignore` covers `.env` files and local config at any depth.
+- Go 1.26.12, OpenTelemetry 1.47.0 and `golang.org/x/net` 0.64.0, clearing every
+  advisory `govulncheck` reports on a reachable path. Go 1.25 no longer gets fixes.
 - The commit identity and trailer policy documentation was consolidated and
   reworded. No gate, workflow or hook changed behaviour.
 

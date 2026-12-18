@@ -5,7 +5,7 @@
 # else's registry, and "the build changed and nothing in git did" is the exact
 # class of problem a lockfile exists to prevent. The tag stays next to the
 # digest so a reader can see what it is; Renovate updates the pair together.
-FROM golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 AS build
+FROM golang:1.26-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS build
 
 WORKDIR /src
 
