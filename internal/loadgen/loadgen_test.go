@@ -64,3 +64,33 @@ func TestSyntheticTrafficSpendsItsBudget(t *testing.T) {
 		t.Errorf("ten requests at $1 against $3: %+v, want exactly $3 spent and nothing reserved", got)
 	}
 }
+
+// Zero has to mean zero from the first moment. It used to become the default
+// rate, and only turning the traffic off after startup worked.
+func TestZeroRateSendsNothingUntilItIsRaised(t *testing.T) {
+	// A dollar a request, so the budget is a count of requests.
+	g, book := newGenerator(t, `{"budgets": [{"team": "loadgen", "limit_usd": 1e9, "period": "month", "action": "warn"}]}`)
+	requests := func() float64 { return book.Budgets()[0].SpentUSD }
+
+	if got := g.Rate(); got != 0 {
+		t.Fatalf("a generator configured at 0 starts at %v rps", got)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { g.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	// Long enough for a dozen requests at the rate zero used to become.
+	time.Sleep(time.Second)
+	if got := requests(); got != 0 {
+		t.Fatalf("%v requests at 0 rps", got)
+	}
+
+	g.SetRate(500)
+	for deadline := time.Now().Add(5 * time.Second); requests() < 20; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%v requests five seconds after raising the rate to 500 rps", requests())
+		}
+	}
+}

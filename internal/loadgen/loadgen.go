@@ -57,7 +57,10 @@ type Generator struct {
 
 // Config tunes the generator.
 type Config struct {
-	// RPS is the initial offered load.
+	// RPS is the initial offered load. Zero means none until SetRate says
+	// otherwise: in front of a real provider, synthetic traffic is a bill. The
+	// default rate belongs to the caller, because from in here an explicit zero
+	// and an unset field are the same thing.
 	RPS float64
 
 	// MaxInflight bounds concurrent requests.
@@ -75,9 +78,6 @@ type Config struct {
 // New builds a generator. Its traffic is attributed to the synthetic callers book
 // lists, never to a real key, and it spends their budgets like anybody else's.
 func New(r *router.Router, tel *telemetry.Telemetry, book *accounts.Book, log *slog.Logger, cfg Config) *Generator {
-	if cfg.RPS <= 0 {
-		cfg.RPS = 12
-	}
 	if cfg.MaxInflight <= 0 {
 		cfg.MaxInflight = 256
 	}
